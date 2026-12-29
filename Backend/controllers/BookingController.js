@@ -5,6 +5,9 @@ const transactionModel = require('../models/TransactionsModel')
 const mail = require('../utils/MailUtil')
 const withBookingLock = require('../utils/bookingLock')
 
+// The status is already saved and answered, so a failed email is only logged
+const logMailError = (error) => console.error("Could not send booking email:", error.message)
+
 // Call inside withBookingLock, or another request can book between check and save
 const findOverlap = (amenityId, start, end) => bookingModel.findOne({
     amenityId: amenityId,
@@ -413,7 +416,7 @@ const statusChange = async(req,res) => {
                 </p>
                 `
                 console.log(`[statusChange] Sending rejection mail to ${user.userId.email} with reason: ${cancelReason}`);
-                mail.mailSend(user.userId.email, subject, text)
+                await mail.mailSend(user.userId.email, subject, text).catch(logMailError)
             } else {
                 const attendeesInfo = `${book.residentsCount || 1} Resident(s)${book.guestsCount ? `, ${book.guestsCount} Guest(s)` : ''}`
                 const subject = 'Your Booking has been Confirmed!'
@@ -427,7 +430,7 @@ const statusChange = async(req,res) => {
                 Total Amount : ₹${book.bookingAmount}</h3>
                 `
                 console.log(`[statusChange] Sending confirmation mail to ${user.userId.email}`);
-                mail.mailSend(user.userId.email, subject, text)
+                await mail.mailSend(user.userId.email, subject, text).catch(logMailError)
             }
         }
     } catch (error) {

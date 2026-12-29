@@ -1,9 +1,10 @@
 const { test, before, after, beforeEach } = require('node:test')
 const assert = require('node:assert/strict')
-const { start, stop, request, newId, cookieFor } = require('./helpers')
+const { start, stop, request, newId, cookieFor, mailServer } = require('./helpers')
 const amenityModel = require('../models/AmenityModel')
 const bookingModel = require('../models/BookingModel')
 const bookingLockModel = require('../models/BookingLockModel')
+const userModel = require('../models/UserModel')
 const transactionModel = require('../models/TransactionsModel')
 
 before(start)
@@ -104,4 +105,27 @@ test('a booking gives up with 503 while another request keeps the lock', async (
     assert.equal((await book('10:00', '11:00')).status, 503)
     assert.equal(await activeBookings(), 0)
     assert.equal((await bookingLockModel.findById(amenityId)).token, 'busy')
+})
+
+test('approving and rejecting still work when email is down', async (t) => {
+    const errors = t.mock.method(console, 'error', () => {})
+    t.after(() => { mailServer.down = false })
+    const booking = (await book('10:00', '11:00')).body.data.booking
+    // The email goes to the resident, so this booking needs a real user
+    await userModel.collection.insertOne({
+        _id: (await bookingModel.findById(booking._id)).userId,
+        email: 'resident@example.com'
+    })
+
+    mailServer.down = true
+    assert.equal((await setStatus(booking._id, { status: 'Accepted' })).status, 200)
+    assert.equal((await setStatus(booking._id, { status: 'Rejected' })).status, 200)
+    assert.equal((await bookingModel.findById(booking._id)).status, 'Rejected')
+
+    // Both emails are sent after the reply, so wait for them to fail
+    const deadline = Date.now() + 2000
+    while (errors.mock.callCount() < 2 && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    assert.equal(errors.mock.callCount(), 2)
 })

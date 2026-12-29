@@ -7,8 +7,10 @@ const jwt = require('jsonwebtoken')
 
 // Replaced before the app loads, so no test can send a real email
 const sentMail = []
+const mailServer = { down: false }
 nodemailer.createTransport = () => ({
     sendMail: async (message) => {
+        if (mailServer.down) throw new Error('Mail server is down')
         sentMail.push(message)
         return { messageId: 'test' }
     }
@@ -62,4 +64,4 @@ const newId = () => new mongoose.Types.ObjectId().toString()
 // A signed-in cookie without going through login
 const cookieFor = (id, role) => `token=${jwt.sign({ id, role }, process.env.SECRET_KEY)}`
 
-module.exports = { start, stop, request, newId, cookieFor, sentMail }
+module.exports = { start, stop, request, newId, cookieFor, sentMail, mailServer }

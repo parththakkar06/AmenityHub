@@ -6,7 +6,9 @@ const getTransporter = () => {
 
     return mailer.createTransport({
         service: "gmail",
-        auth: { user, pass }
+        auth: { user, pass },
+        // Fail quickly when the mail server can't be reached; the default is 2 minutes
+        connectionTimeout: 10 * 1000
     })
 }
 

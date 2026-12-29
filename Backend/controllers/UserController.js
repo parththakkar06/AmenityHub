@@ -11,9 +11,9 @@ const sendOTP = async (email) => {
     const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString()
     const expiresAt = Date.now() + 5 * 60 * 1000 // 5 minutes expiration
 
-    otpStore.set(email, { otp: generatedOtp, expiresAt })
-
+    // Saved only once it is sent, so a failed email doesn't replace a working code
     await sendOtpMail(email, generatedOtp)
+    otpStore.set(email, { otp: generatedOtp, expiresAt })
     return { success: true }
 }
 
@@ -127,7 +127,14 @@ const login = async (req, res) => {
 
     if (userFoundFromEmail) {
         if (bcrypt.compareSync(password, userFoundFromEmail.password)) {
-            sendOTP(email)
+            try {
+                await sendOTP(email)
+            } catch (error) {
+                console.error("Could not send login code:", error.message)
+                return res.status(503).json({
+                    message: "Couldn't send your code. Please try again."
+                })
+            }
             res.status(201).json({
                 email: email,
                 role: userFoundFromEmail.roleId.role,

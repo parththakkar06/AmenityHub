@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
-const { start, stop, request, newId, cookieFor, sentMail } = require('./helpers')
+const { start, stop, request, newId, cookieFor, sentMail, mailServer } = require('./helpers')
 const userModel = require('../models/UserModel')
 const roleModel = require('../models/RoleModel')
 
@@ -149,4 +149,25 @@ test('login codes are emailed but not logged', async (t) => {
     const code = sentMail.findLast((message) => message.to === 'quiet@example.com').subject.match(/\d{6}/)[0]
     const logged = logs.mock.calls.flatMap((call) => call.arguments).join(' ')
     assert.ok(!logged.includes(code))
+})
+
+test('login reports a failed email and the server keeps running', async (t) => {
+    t.mock.method(console, 'error', () => {})
+    t.after(() => { mailServer.down = false })
+    const email = 'nomail@example.com'
+    const signIn = () => request('POST', '/user/login', { body: { email, password: 'old-password' } })
+    await register(email)
+    await signIn()
+    const code = sentMail.findLast((message) => message.to === email).subject.match(/\d{6}/)[0]
+
+    mailServer.down = true
+    const failed = await signIn()
+    assert.equal(failed.status, 503)
+    assert.match(failed.body.message, /Couldn't send your code/)
+
+    // The code from the email that did arrive still works
+    assert.equal((await request('POST', '/user/verify-otp', { body: { email, otp: code } })).status, 200)
+
+    mailServer.down = false
+    assert.equal((await signIn()).status, 201)
 })
