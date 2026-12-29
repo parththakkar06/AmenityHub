@@ -45,8 +45,14 @@ const connectDb = async () => {
 }
 
 
-connectDb()
 const PORT = 3000
-app.listen(PORT, () => {
-    console.log("Server running on port ....", PORT)
-})
+
+// Tests load the app without starting the server
+if (require.main === module) {
+    connectDb()
+    app.listen(PORT, () => {
+        console.log("Server running on port ....", PORT)
+    })
+}
+
+module.exports = app

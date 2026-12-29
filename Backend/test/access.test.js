@@ -1,0 +1,99 @@
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const { start, stop, request, newId, cookieFor, sentMail } = require('./helpers')
+const userModel = require('../models/UserModel')
+const roleModel = require('../models/RoleModel')
+
+before(start)
+after(stop)
+
+const adminCookie = cookieFor(newId(), 'ADMIN')
+const residentId = newId()
+const residentCookie = cookieFor(residentId, 'USER')
+
+const register = (email, extra) => request('POST', '/user/register', {
+    body: { name: 'Test', email, phone: '9876543210', block: 'A', flat: '1', password: 'old-password', ...extra }
+})
+
+const login = async (email) => {
+    const password = await request('POST', '/user/login', { body: { email, password: 'old-password' } })
+    assert.equal(password.status, 201)
+    const mail = sentMail.findLast((message) => message.to === email)
+    const otp = mail.subject.match(/\d{6}/)[0]
+    return request('POST', '/user/verify-otp', { body: { email, otp } })
+}
+
+const adminRoutes = [
+    ['POST', '/amenity/amenities'],
+    ['PUT', `/amenity/amenities/${newId()}`],
+    ['DELETE', `/amenity/amenities/${newId()}`],
+    ['GET', '/amenity/getamenitycount'],
+    ['GET', '/amenity/amenitysummary'],
+    ['GET', '/amenity/trends'],
+    ['GET', '/booking/bookings'],
+    ['GET', '/booking/getbookingscount'],
+    ['GET', '/booking/getrevenue'],
+    ['GET', '/booking/approvedcount'],
+    ['GET', '/booking/rejectedcount'],
+    ['GET', '/booking/pendingcount'],
+    ['GET', '/booking/revenuebyamenity'],
+    ['PUT', `/booking/status/${newId()}`],
+    ['GET', '/file/files'],
+    ['GET', '/role/roles'],
+    ['POST', '/role/create-role'],
+    ['GET', '/transaction/transactions'],
+    ['POST', '/transaction/transactions'],
+    ['GET', '/user/users']
+]
+
+for (const [method, path] of adminRoutes) {
+    test(`${method} ${path.replace(/[0-9a-f]{24}/, ':id')} is for admins only`, async () => {
+        const body = method === 'GET' ? undefined : {}
+        assert.equal((await request(method, path, { body })).status, 401)
+        assert.equal((await request(method, path, { body, cookie: residentCookie })).status, 403)
+        const asAdmin = await request(method, path, { body, cookie: adminCookie })
+        assert.ok(![401, 403].includes(asAdmin.status), `admin got ${asAdmin.status}`)
+    })
+}
+
+const personalRoutes = [
+    ['GET', '/booking/bookings/'],
+    ['POST', '/booking/bookings/'],
+    ['GET', '/booking/pastbookings/'],
+    ['GET', '/user/users/'],
+    ['PUT', '/user/changepassword/']
+]
+
+for (const [method, path] of personalRoutes) {
+    test(`${method} ${path}:id refuses another resident`, async () => {
+        const body = method === 'GET' ? undefined : {}
+        assert.equal((await request(method, path + residentId, { body })).status, 401)
+        const other = await request(method, path + newId(), { body, cookie: residentCookie })
+        assert.equal(other.status, 403)
+        const own = await request(method, path + residentId, { body, cookie: residentCookie })
+        assert.ok(![401, 403].includes(own.status), `owner got ${own.status}`)
+    })
+}
+
+test('residents can list amenities', async () => {
+    assert.equal((await request('GET', '/amenity/amenities', { cookie: residentCookie })).status, 200)
+})
+
+test('signing up as ADMIN still creates a normal user', async () => {
+    await register('sneaky@example.com', { role: 'ADMIN' })
+    const session = await login('sneaky@example.com')
+    assert.equal(session.body.user.role, 'USER')
+    assert.equal((await request('GET', '/user/users', { cookie: session.cookie })).status, 403)
+})
+
+test('a real admin login can use admin routes, and passwords are not returned', async () => {
+    await register('admin@example.com')
+    const role = await roleModel.findOneAndUpdate({ role: 'ADMIN' }, {}, { upsert: true, returnDocument: 'after' })
+    await userModel.updateOne({ email: 'admin@example.com' }, { roleId: role._id })
+
+    const session = await login('admin@example.com')
+    const users = await request('GET', '/user/users', { cookie: session.cookie })
+    assert.equal(users.status, 201)
+    assert.ok(users.body.data.length > 0)
+    assert.ok(users.body.data.every((user) => !('password' in user)))
+})

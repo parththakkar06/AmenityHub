@@ -7,7 +7,7 @@
     "start": "node --watch app.js",
     "dev": "node --watch app.js",
     "make-admin": "node scripts/makeAdmin.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test test/access.test.js test/booking.test.js"
   },
   "keywords": [],
   "author": "",

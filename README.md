@@ -38,6 +38,16 @@ Sign-up always creates a normal resident. Register the account first, then run t
 npm run make-admin -- user@example.com
 ```
 
+## Test it
+
+With MongoDB running, in `Backend/`:
+
+```bash
+npm test
+```
+
+The tests use their own temporary databases and never send email. They cover access for signed-out users, residents and admins, and many people booking the same slot at once. Set `TEST_MONGODB_URI` if MongoDB isn't at `mongodb://127.0.0.1:27017`.
+
 ## Access
 
 - **Residents** can view amenities, book a slot, see their own bookings and change their own password.
