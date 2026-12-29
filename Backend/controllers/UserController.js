@@ -12,7 +12,6 @@ const sendOTP = async (email) => {
     const expiresAt = Date.now() + 5 * 60 * 1000 // 5 minutes expiration
 
     otpStore.set(email, { otp: generatedOtp, expiresAt })
-    console.log(`Generated OTP for ${email}: ${generatedOtp}`)
 
     await sendOtpMail(email, generatedOtp)
     return { success: true }

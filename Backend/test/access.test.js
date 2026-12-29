@@ -124,3 +124,29 @@ test('a resident can change their own password', async () => {
     assert.equal((await signIn('old-password')).status, 401)
     assert.equal((await signIn('new-password')).status, 201)
 })
+
+test('signing up and changing a password never return the hash', async () => {
+    const signUp = await register('hash@example.com')
+    assert.equal(signUp.status, 201)
+    assert.equal(signUp.body.data.email, 'hash@example.com')
+    assert.ok(!('password' in signUp.body.data))
+
+    const session = await login('hash@example.com')
+    const change = await request('PUT', `/user/changepassword/${session.body.user.id}`, {
+        cookie: session.cookie,
+        body: { oldPass: 'old-password', newPass: 'new-password', confirmNewPass: 'new-password' }
+    })
+    assert.equal(change.status, 200)
+    assert.equal(change.body.data.email, 'hash@example.com')
+    assert.ok(!('password' in change.body.data))
+})
+
+test('login codes are emailed but not logged', async (t) => {
+    const logs = t.mock.method(console, 'log', () => {})
+    await register('quiet@example.com')
+    assert.equal((await login('quiet@example.com')).status, 200)
+
+    const code = sentMail.findLast((message) => message.to === 'quiet@example.com').subject.match(/\d{6}/)[0]
+    const logged = logs.mock.calls.flatMap((call) => call.arguments).join(' ')
+    assert.ok(!logged.includes(code))
+})

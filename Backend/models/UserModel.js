@@ -51,7 +51,14 @@ const userModel = new Schema({
     }
 
 }, {
-    timestamps: true
+    timestamps: true,
+    // Applies to every API response, so no route can send the password hash
+    toJSON: {
+        transform: (doc, json) => {
+            delete json.password
+            return json
+        }
+    }
 })
 
 module.exports = mongoose.model("users", userModel)
