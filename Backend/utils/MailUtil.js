@@ -1,8 +1,8 @@
 const mailer = require('nodemailer')
 
 const getTransporter = () => {
-    const user = process.env.EMAIL_USER || 'parththakkar1013@gmail.com'
-    const pass = process.env.EMAIL_PASS || 'scgf okfy vmny hodz'
+    const user = process.env.EMAIL_USER
+    const pass = process.env.EMAIL_PASS
 
     return mailer.createTransport({
         service: "gmail",
@@ -11,7 +11,7 @@ const getTransporter = () => {
 }
 
 const mailSend = async (to, subject, text) => {
-    const user = process.env.EMAIL_USER || 'parththakkar1013@gmail.com'
+    const user = process.env.EMAIL_USER
     const transport = getTransporter()
 
     const mailOptions = {
@@ -27,7 +27,7 @@ const mailSend = async (to, subject, text) => {
 }
 
 const sendOtpMail = async (to, otp) => {
-    const user = process.env.EMAIL_USER || 'parththakkar1013@gmail.com'
+    const user = process.env.EMAIL_USER
     const transport = getTransporter()
 
     const htmlTemplate = `
