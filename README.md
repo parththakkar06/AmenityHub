@@ -7,7 +7,7 @@ Amenity booking for a residential society. Residents book shared facilities by t
 ## What it does
 
 - Login with a one-time code sent by email, then a JWT session
-- Bookings checked against the amenity's opening hours and existing bookings, so overlapping slots are refused
+- Bookings checked against the amenity's opening hours and existing bookings, so overlapping slots are refused even when two people book at the same moment
 - Admin approval and rejection, with counts, revenue by amenity and usage trends
 - A transaction record for each booking (payments are recorded, not processed by a gateway)
 

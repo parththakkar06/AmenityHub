@@ -3,6 +3,15 @@ const bookingModel = require('../models/BookingModel')
 const userModel = require('../models/UserModel')
 const transactionModel = require('../models/TransactionsModel')
 const mail = require('../utils/MailUtil')
+const withBookingLock = require('../utils/bookingLock')
+
+// Call inside withBookingLock, or another request can book between check and save
+const findOverlap = (amenityId, start, end) => bookingModel.findOne({
+    amenityId: amenityId,
+    status: { $ne: "Rejected" },
+    startTime: { $lte: end },
+    endTime: { $gte: start }
+})
 
 
 const getAllBookings = async (req, res) => {
@@ -118,16 +127,6 @@ const addBookings = async (req, res) => {
 
 
 
-        const overlapping = await bookingModel.find({
-            amenityId: amenityId,
-            status: { $ne: "Rejected" },
-            $and: [
-                { startTime: { $lte: end } },
-                { endTime: { $gte: start } }
-            ]
-        })
-        console.log("overlapping .... ", overlapping)
-
         if (!startTime || !endTime || !amenityId) {
             console.log("PROBLEM FOUND")
             res.status(400).json({
@@ -145,10 +144,6 @@ const addBookings = async (req, res) => {
             res.status(400).json({
                 message: `Can not book before the opening timings of the ${selectedAmenity.name}`
             })
-        } else if (overlapping.length > 0) {
-            res.status(400).json({
-                message: "Already Booked Time Slot."
-            })
         } else {
 
 
@@ -159,19 +154,30 @@ const addBookings = async (req, res) => {
             const date1 = new Date(date)
             console.log("date", date1)
 
-            const booking = await bookingModel.create({
-                amenityId: amenityId,
-                userId: req.params.id,
-                startTime: start,
-                endTime: end,
-                date: date1,
-                bookingAmount: bookingAmount,
-                residentsCount: numResidents,
-                guestsCount: numGuests,
-                paymentMethod: method,
-                paymentStatus: 'Paid',
-                status: 'Pending'
+            const booking = await withBookingLock(amenityId, async () => {
+                if (await findOverlap(amenityId, start, end)) {
+                    return null
+                }
+                return bookingModel.create({
+                    amenityId: amenityId,
+                    userId: req.params.id,
+                    startTime: start,
+                    endTime: end,
+                    date: date1,
+                    bookingAmount: bookingAmount,
+                    residentsCount: numResidents,
+                    guestsCount: numGuests,
+                    paymentMethod: method,
+                    paymentStatus: 'Paid',
+                    status: 'Pending'
+                })
             })
+
+            if (!booking) {
+                return res.status(400).json({
+                    message: "Already Booked Time Slot."
+                })
+            }
 
             // Create genuine transaction record linked to this booking
             const transaction = await transactionModel.create({
@@ -194,29 +200,12 @@ const addBookings = async (req, res) => {
 
     } catch (error) {
         console.error("Booking error:", error)
-        res.status(500).json({
-            message: "Error while booking: " + error.message,
+        res.status(error.status || 500).json({
+            message: error.status ? error.message : "Error while booking: " + error.message,
             error: error.message
         })
     }
 
-}
-
-const updateBookings = async (req, res) => {
-    try {
-        const id = req.params.id
-        const updatedBooking = await bookingModel.findByIdAndUpdate(id, req.body, { new: true })
-
-        res.status(201).json({
-            message: "Booking Updated!",
-            data: updatedBooking
-        })
-    } catch (error) {
-        res.json({
-            message: "Error while updating booking",
-            error: error.message
-        })
-    }
 }
 
 const getBookingsByUserId = async (req, res) => {
@@ -357,7 +346,33 @@ const statusChange = async(req,res) => {
         if (req.body.rejectionReason && !req.body.cancelReason) {
             req.body.cancelReason = req.body.rejectionReason
         }
-        const book = await bookingModel.findByIdAndUpdate(id,req.body,{new : true})
+        // Only these fields may change here; a new time would skip the overlap check
+        const { status, cancelReason, rejectionReason } = req.body
+        const changes = { status, cancelReason, rejectionReason }
+
+        const existing = await bookingModel.findById(id)
+        if (!existing) {
+            return res.status(404).json({
+                message : "Booking not found"
+            })
+        }
+
+        const book = await withBookingLock(existing.amenityId, async () => {
+            const current = await bookingModel.findById(id)
+            // A rejected booking gave up its slot, so check that it is still free
+            const reopening = current.status === 'Rejected' && status && status !== 'Rejected'
+            if (reopening && await findOverlap(current.amenityId, current.startTime, current.endTime)) {
+                return null
+            }
+            return bookingModel.findByIdAndUpdate(id, changes, { new : true, runValidators : true })
+        })
+
+        if (!book) {
+            return res.status(409).json({
+                message : "This time slot has been booked by someone else."
+            })
+        }
+
         const user = await bookingModel.findOne({_id : id}).populate('userId','email').populate('amenityId','name')
         res.status(200).json({
             message : "status changed successfully",
@@ -416,8 +431,8 @@ const statusChange = async(req,res) => {
             }
         }
     } catch (error) {
-        res.status(500).json({
-            message : "Something went wrong!",
+        res.status(error.status || 500).json({
+            message : error.status ? error.message : "Something went wrong!",
             error : error.message
         })
     }
@@ -428,7 +443,6 @@ module.exports = {
     getRevenue,
     getAllBookings,
     addBookings,
-    updateBookings,
     getAllAcceptedBookings,
     getAllRejectedBookings,
     getBookingsByUserId,
