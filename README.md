@@ -30,6 +30,21 @@ npm install
 npm start               # http://localhost:4200
 ```
 
+### Create an admin
+
+Sign-up always creates a normal resident. Register the account first, then run this in `Backend/`:
+
+```bash
+npm run make-admin -- user@example.com
+```
+
+## Access
+
+- **Residents** can view amenities, book a slot, see their own bookings and change their own password.
+- **Admins** can also manage amenities, approve or reject bookings, and see users, transactions and reports.
+
+The API checks this on every request, not only the Angular pages.
+
 ## Layout
 
 - `Backend/`: Express API with routes, controllers, models and auth middleware

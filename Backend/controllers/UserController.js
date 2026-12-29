@@ -34,7 +34,7 @@ const verifyOTP = async (email, otp) => {
 
 const register = async (req, res) => {
     try {
-        const { name, email, phone, block, flat, role, password } = req.body
+        const { name, email, phone, block, flat, password } = req.body
         const user = await userModel.findOne({ email: email })
         if (user) {
             return res.status(400).json({
@@ -43,7 +43,8 @@ const register = async (req, res) => {
         }
 
         const hashedPassword = await bcrypt.hash(password, 10)
-        const roleName = role || 'USER'
+        // Sign-up always creates a normal user; see scripts/makeAdmin.js for admins
+        const roleName = 'USER'
         let selectedRole = await roleModel.findOne({ role: roleName })
         if (!selectedRole) {
             selectedRole = await roleModel.create({ role: roleName })
@@ -82,7 +83,7 @@ const verify = async (req, res) => {
         const token = jwt.sign(
             {
                 id: user._id,
-                role: user.roleId.name
+                role: user.roleId.role
             },
             process.env.SECRET_KEY,
             { expiresIn: '1d' }
@@ -147,7 +148,7 @@ const login = async (req, res) => {
 
 const getUserById = async (req, res) => {
     try {
-        const foundUser = await userModel.findById(req.params.id)
+        const foundUser = await userModel.findById(req.params.id).select('-password')
         if (foundUser) {
             res.status(201).json({
                 message: "User Found!",
@@ -169,7 +170,7 @@ const getUserById = async (req, res) => {
 
 const getAllUsers = async (req, res) => {
     try {
-        const users = await userModel.find().populate('roleId', 'role')
+        const users = await userModel.find().select('-password').populate('roleId', 'role')
         res.status(201).json({
             message: "Users Fetched Successfully !",
             data: users
