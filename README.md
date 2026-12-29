@@ -1,5 +1,7 @@
 # AmenityHub
 
+[![Tests](https://github.com/parththakkar06/AmenityHub/actions/workflows/tests.yml/badge.svg)](https://github.com/parththakkar06/AmenityHub/actions/workflows/tests.yml)
+
 Amenity booking for a residential society. Residents book shared facilities by time slot, and admins manage amenities and approve or reject bookings.
 
 **Stack:** Angular 19, Angular Material, Chart.js, Node.js, Express 5, MongoDB (Mongoose)
@@ -46,7 +48,7 @@ With MongoDB running, in `Backend/`:
 npm test
 ```
 
-The tests use their own temporary databases and never send email. They cover access for signed-out users, residents and admins, and many people booking the same slot at once. Set `TEST_MONGODB_URI` if MongoDB isn't at `mongodb://127.0.0.1:27017`.
+The tests use their own temporary databases and never send email. They cover access for signed-out users, residents and admins, and many people booking the same slot at once. Set `TEST_MONGODB_URI` if MongoDB isn't at `mongodb://127.0.0.1:27017`. GitHub Actions runs them on every push to `main` and every pull request.
 
 ## Access
 
