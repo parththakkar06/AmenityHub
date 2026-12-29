@@ -97,3 +97,30 @@ test('a real admin login can use admin routes, and passwords are not returned', 
     assert.ok(users.body.data.length > 0)
     assert.ok(users.body.data.every((user) => !('password' in user)))
 })
+
+test('changing the password of a deleted account replies once', async (t) => {
+    const errors = t.mock.method(console, 'error', () => {})
+    const response = await request('PUT', `/user/changepassword/${residentId}`, {
+        cookie: residentCookie,
+        body: { oldPass: 'old-password', newPass: 'new-password', confirmNewPass: 'new-password' }
+    })
+    assert.equal(response.status, 400)
+    assert.equal(response.body.message, 'No User Found')
+    // A second reply would fail and be logged here
+    assert.equal(errors.mock.callCount(), 0)
+})
+
+test('a resident can change their own password', async () => {
+    await register('change@example.com')
+    const session = await login('change@example.com')
+    const change = (oldPass) => request('PUT', `/user/changepassword/${session.body.user.id}`, {
+        cookie: session.cookie,
+        body: { oldPass, newPass: 'new-password', confirmNewPass: 'new-password' }
+    })
+    assert.equal((await change('wrong-password')).status, 400)
+    assert.equal((await change('old-password')).status, 200)
+
+    const signIn = (password) => request('POST', '/user/login', { body: { email: 'change@example.com', password } })
+    assert.equal((await signIn('old-password')).status, 401)
+    assert.equal((await signIn('new-password')).status, 201)
+})

@@ -200,7 +200,7 @@ const changepassword = async (req, res) => {
         const { oldPass, newPass, confirmNewPass } = req.body
 
         if (!user) {
-            res.status(400).json({
+            return res.status(400).json({
                 message: "No User Found"
             })
         }
