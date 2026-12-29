@@ -1,0 +1,36 @@
+# AmenityHub
+
+Amenity booking for a residential society. Residents book shared facilities by time slot, and admins manage amenities and approve or reject bookings.
+
+**Stack:** Angular 19, Angular Material, Chart.js, Node.js, Express 5, MongoDB (Mongoose)
+
+## What it does
+
+- Login with a one-time code sent by email, then a JWT session
+- Bookings checked against the amenity's opening hours and existing bookings, so overlapping slots are refused
+- Admin approval and rejection, with counts, revenue by amenity and usage trends
+- A transaction record for each booking (payments are recorded, not processed by a gateway)
+
+## Run it
+
+You need Node.js and MongoDB.
+
+```bash
+cd Backend
+cp .env.example .env    # fill in your own values
+npm install
+npm start               # http://localhost:3000
+```
+
+In another terminal:
+
+```bash
+cd Frontend
+npm install
+npm start               # http://localhost:4200
+```
+
+## Layout
+
+- `Backend/`: Express API with routes, controllers, models and auth middleware
+- `Frontend/`: Angular app
